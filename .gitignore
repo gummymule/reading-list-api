@@ -1,1 +1,13 @@
-reading-list.db
+# Local database
+*.db
+
+# Local HTTP test cookies
+cookies.txt
+
+# Environment files
+.env
+.env.*
+
+# Build output
+/app
+*.exe
