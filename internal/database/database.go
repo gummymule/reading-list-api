@@ -4,11 +4,11 @@ import (
 	"database/sql"
 	"fmt"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-func New(path string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", path)
+func New(databaseURL string) (*sql.DB, error) {
+	db, err := sql.Open("pgx", databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
@@ -17,7 +17,8 @@ func New(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	db.SetMaxOpenConns(1)
+	db.SetMaxOpenConns(5)
+	db.SetMaxIdleConns(5)
 
 	if err := migrate(db); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
@@ -37,7 +38,7 @@ func migrate(db *sql.DB) error {
 	);
 
 	CREATE TABLE IF NOT EXISTS password_resets (
-	  email TEXT PRIMARY KEY,
+		email TEXT PRIMARY KEY,
 		otp_code TEXT NOT NULL,
 		expires_at TEXT NOT NULL
 	);
@@ -51,7 +52,7 @@ func migrate(db *sql.DB) error {
 		cover_url TEXT,
 		status TEXT NOT NULL,
 		progress INTEGER NOT NULL DEFAULT 0,
-		is_favorite INTEGER NOT NULL DEFAULT 0,
+		is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
 		added_at TEXT NOT NULL,
 		FOREIGN KEY (user_id) REFERENCES users(id)
 	);

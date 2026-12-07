@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
 	"reading-list-api/internal/book"
 	"reading-list-api/internal/database"
@@ -11,7 +12,12 @@ import (
 )
 
 func main() {
-	db, err := database.New("reading_list.db")
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		log.Fatal("DATABASE_URL is not set")
+	}
+
+	db, err := database.New(databaseURL)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
@@ -33,17 +39,25 @@ func main() {
 	bookHandler.RegisterRoutes(mux)
 	goalHandler.RegisterRoutes(mux)
 
-	corsHandler := withCORS(mux)
+	corsHandler := withCORS(mux, getEnv("CORS_ORIGIN", "http://localhost:3000"))
 
-	log.Println("Server is running on http://localhost:8080")
-	if err := http.ListenAndServe(":8080", corsHandler); err != nil {
+	port := getEnv("PORT", "8080")
+	log.Printf("Server is running on port %s", port)
+	if err := http.ListenAndServe(":"+port, corsHandler); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }
 
-func withCORS(next http.Handler) http.Handler {
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func withCORS(next http.Handler, allowedOrigin string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "http://localhost:3000")
+		w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, QUERY, OPTIONS")
 		w.Header().Set("Access-Control-Max-Age", "600")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")

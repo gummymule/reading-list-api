@@ -2,12 +2,22 @@ package auth
 
 import (
 	"errors"
+	"log"
+	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var jwtSecret = []byte("dev-secret-change-this-in-production")
+var jwtSecret = loadSecret()
+
+func loadSecret() []byte {
+	if s := os.Getenv("JWT_SECRET"); s != "" {
+		return []byte(s)
+	}
+	log.Println("WARNING: JWT_SECRET not set, using insecure dev secret")
+	return []byte("dev-secret-change-this-in-production")
+}
 
 type Claims struct {
 	UserID string `json:"userId"`

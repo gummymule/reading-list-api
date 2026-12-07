@@ -21,8 +21,8 @@ func NewRepository(db *sql.DB) *Repository {
 func (r *Repository) insert(b Book) error {
 	_, err := r.db.Exec(
 		`INSERT INTO books (id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		b.ID, b.UserID, b.Title, b.Author, b.Genre, b.CoverURL, b.Status, b.Progress, b.IsFavorite, b.AddedAt,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		b.ID, b.UserID, b.Title, b.Author, b.Genre, b.CoverURL, b.Status, b.Progress, b.IsFavorite, b.AddedAt.Format(time.RFC3339),
 	)
 	return err
 }
@@ -30,8 +30,8 @@ func (r *Repository) insert(b Book) error {
 var sortOptions = map[string]string{
 	"newest":     "added_at DESC",
 	"oldest":     "added_at ASC",
-	"title-asc":  "title COLLATE NOCASE ASC",
-	"title-desc": "title COLLATE NOCASE DESC",
+	"title-asc":  "LOWER(title) ASC",
+	"title-desc": "LOWER(title) DESC",
 }
 
 func resolveSortClause(sort string) string {
@@ -43,19 +43,19 @@ func resolveSortClause(sort string) string {
 
 func (r *Repository) GetAll(userID, sort string) ([]Book, error) {
 	query := `SELECT id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at
-	FROM books ORDER BY ` + resolveSortClause(sort)
+	FROM books WHERE user_id = $1 ORDER BY ` + resolveSortClause(sort)
 	return r.query(query, userID)
 }
 
 func (r *Repository) GetByStatus(userID string, status ReadingStatus, sort string) ([]Book, error) {
 	query := `SELECT id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at
-	FROM books WHERE status = ? ORDER BY ` + resolveSortClause(sort)
+	FROM books WHERE user_id = $1 AND status = $2 ORDER BY ` + resolveSortClause(sort)
 	return r.query(query, userID, status)
 }
 
 func (r *Repository) GetFavorites(userID, sort string) ([]Book, error) {
 	query := `SELECT id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at
-	FROM books WHERE is_favorite = 1 ORDER BY ` + resolveSortClause(sort)
+	FROM books WHERE user_id = $1 AND is_favorite = TRUE ORDER BY ` + resolveSortClause(sort)
 	return r.query(query, userID)
 }
 
@@ -103,7 +103,7 @@ func (r *Repository) Create(userID string, input CreateBookInput) (Book, error) 
 func (r *Repository) getByID(userID, id string) (Book, error) {
 	row := r.db.QueryRow(
 		`SELECT id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at
-		FROM books WHERE id = ? AND user_id = ?`, id, userID,
+		FROM books WHERE id = $1 AND user_id = $2`, id, userID,
 	)
 
 	var b Book
@@ -151,8 +151,8 @@ func (r *Repository) Update(userID, id string, input UpdateBookInput) (Book, err
 	}
 
 	_, err = r.db.Exec(
-		`UPDATE books SET title = ?, author = ?, genre = ?, cover_url = ?, status = ?, progress = ? 
-		WHERE id = ? AND user_id = ?`,
+		`UPDATE books SET title = $1, author = $2, genre = $3, cover_url = $4, status = $5, progress = $6 
+		WHERE id = $7 AND user_id = $8`,
 		existing.Title, existing.Author, existing.Genre, existing.CoverURL, existing.Status, existing.Progress, id, userID,
 	)
 	if err != nil {
@@ -169,7 +169,7 @@ func (r *Repository) ToggleFavorite(userID, id string) (Book, error) {
 	}
 
 	newValue := !existing.IsFavorite
-	_, err = r.db.Exec(`UPDATE books SET is_favorite = ? WHERE id = ? AND user_id = ?`, newValue, id, userID)
+	_, err = r.db.Exec(`UPDATE books SET is_favorite = $1 WHERE id = $2 AND user_id = $3`, newValue, id, userID)
 	if err != nil {
 		return Book{}, err
 	}
@@ -179,7 +179,7 @@ func (r *Repository) ToggleFavorite(userID, id string) (Book, error) {
 }
 
 func (r *Repository) Delete(userID, id string) error {
-	result, err := r.db.Exec(`DELETE FROM books WHERE id = ? AND user_id = ?`, id, userID)
+	result, err := r.db.Exec(`DELETE FROM books WHERE id = $1 AND user_id = $2`, id, userID)
 	if err != nil {
 		return err
 	}
@@ -197,6 +197,6 @@ func (r *Repository) Delete(userID, id string) error {
 
 func (r *Repository) CountByStatus(userID string, status ReadingStatus) int {
 	var count int
-	r.db.QueryRow(`SELECT COUNT(*) FROM books WHERE status = ? AND user_id = ?`, status, userID).Scan(&count)
+	r.db.QueryRow(`SELECT COUNT(*) FROM books WHERE status = $1 AND user_id = $2`, status, userID).Scan(&count)
 	return count
 }

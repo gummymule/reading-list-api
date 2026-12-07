@@ -36,7 +36,7 @@ func generateOTP() (string, error) {
 
 func (r *Repository) CreatePasswordReset(email string) (string, error) {
 	var exists int
-	r.db.QueryRow(`SELECT COUNT(*) FROM users WHERE email = ?`, email).Scan(&exists)
+	r.db.QueryRow(`SELECT COUNT(*) FROM users WHERE email = $1`, email).Scan(&exists)
 	if exists == 0 {
 		return "", ErrUserNotFound
 	}
@@ -49,7 +49,7 @@ func (r *Repository) CreatePasswordReset(email string) (string, error) {
 	expiresAt := time.Now().Add(10 * time.Minute)
 
 	_, err = r.db.Exec(
-		`INSERT OR REPLACE INTO password_resets (email, otp_code, expires_at) VALUES (?, ?, ?)
+		`INSERT INTO password_resets (email, otp_code, expires_at) VALUES ($1, $2, $3)
 		ON CONFLICT(email) DO UPDATE SET otp_code = excluded.otp_code, expires_at = excluded.expires_at`,
 		email, otp, expiresAt.Format(time.RFC3339),
 	)
@@ -63,7 +63,7 @@ func (r *Repository) CreatePasswordReset(email string) (string, error) {
 func (r *Repository) ResetPassword(email, otp, newPasswordHash string) error {
 	var storedOTP, expiresAtStr string
 	err := r.db.QueryRow(
-		`SELECT otp_code, expires_at FROM password_resets WHERE email = ?`, email,
+		`SELECT otp_code, expires_at FROM password_resets WHERE email = $1`, email,
 	).Scan(&storedOTP, &expiresAtStr)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrInvalidOTP
@@ -80,19 +80,19 @@ func (r *Repository) ResetPassword(email, otp, newPasswordHash string) error {
 		return ErrInvalidOTP
 	}
 
-	_, err = r.db.Exec(`UPDATE users SET password_hash = ? WHERE email = ?`, newPasswordHash, email)
+	_, err = r.db.Exec(`UPDATE users SET password_hash = $1 WHERE email = $2`, newPasswordHash, email)
 	if err != nil {
 		return err
 	}
 
-	r.db.Exec(`DELETE FROM password_resets WHERE email = ?`, email)
+	r.db.Exec(`DELETE FROM password_resets WHERE email = $1`, email)
 
 	return nil
 }
 
 func (r *Repository) Create(email, passwordHash, name string) (User, error) {
 	var exists int
-	r.db.QueryRow(`SELECT COUNT(*) FROM users WHERE email = ?`, email).Scan(&exists)
+	r.db.QueryRow(`SELECT COUNT(*) FROM users WHERE email = $1`, email).Scan(&exists)
 	if exists > 0 {
 		return User{}, ErrEmailTaken
 	}
@@ -105,7 +105,7 @@ func (r *Repository) Create(email, passwordHash, name string) (User, error) {
 	}
 
 	_, err := r.db.Exec(
-		`INSERT INTO users (id, email, password_hash, name, created_at) VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO users (id, email, password_hash, name, created_at) VALUES ($1, $2, $3, $4, $5)`,
 		newUser.ID, newUser.Email, passwordHash, newUser.Name, newUser.CreatedAt.Format(time.RFC3339),
 	)
 	if err != nil {
@@ -116,7 +116,7 @@ func (r *Repository) Create(email, passwordHash, name string) (User, error) {
 
 func (r *Repository) GetByEmailWithHash(email string) (User, string, error) {
 	row := r.db.QueryRow(
-		`SELECT id, email, password_hash, name, created_at FROM users WHERE email = ?`, email,
+		`SELECT id, email, password_hash, name, created_at FROM users WHERE email = $1`, email,
 	)
 	var user User
 	var passwordHash, createdAt string
@@ -133,7 +133,7 @@ func (r *Repository) GetByEmailWithHash(email string) (User, string, error) {
 }
 
 func (r *Repository) GetByID(id string) (User, error) {
-	row := r.db.QueryRow(`SELECT id, email, name, created_at FROM users WHERE id = ?`, id)
+	row := r.db.QueryRow(`SELECT id, email, name, created_at FROM users WHERE id = $1`, id)
 
 	var user User
 	var createdAt string
