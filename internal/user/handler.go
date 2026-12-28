@@ -5,10 +5,10 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strings"
-
+	"os"
 	"reading-list-api/internal/auth"
 	"reading-list-api/internal/response"
+	"strings"
 )
 
 type Handler struct {
@@ -23,8 +23,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/register", h.register)
 	mux.HandleFunc("POST /api/auth/login", h.login)
 	mux.HandleFunc("POST /api/auth/logout", h.logout)
-	mux.HandleFunc("POST /api/auth/forgot-password", h.forgotPassword)
-	mux.HandleFunc("POST /api/auth/reset-password", h.resetPassword)
+	// Aktifkan hanya di lokal, sampai OTP dikirim lewat email
+	if os.Getenv("ENABLE_DEV_PASSWORD_RESET") == "true" {
+		mux.HandleFunc("POST /api/auth/forgot-password", h.forgotPassword)
+		mux.HandleFunc("POST /api/auth/reset-password", h.resetPassword)
+	}
 	mux.Handle("GET /api/auth/profile", auth.RequireAuth(http.HandlerFunc(h.getProfile)))
 }
 
