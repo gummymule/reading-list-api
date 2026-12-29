@@ -54,6 +54,7 @@ func migrate(db *sql.DB) error {
 		progress INTEGER NOT NULL DEFAULT 0,
 		is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
 		added_at TEXT NOT NULL,
+		finished_at TEXT,
 		FOREIGN KEY (user_id) REFERENCES users(id)
 	);
 	
@@ -64,6 +65,13 @@ func migrate(db *sql.DB) error {
 		PRIMARY KEY (user_id, year),
 		FOREIGN KEY (user_id) REFERENCES users(id)
 	);
+
+	-- Databases created before finished_at existed need the column added.
+	ALTER TABLE books ADD COLUMN IF NOT EXISTS finished_at TEXT;
+
+	-- The real finish date of older books is unknown, so use added_at.
+	UPDATE books SET finished_at = added_at
+	WHERE status = 'read' AND finished_at IS NULL;
 	`
 
 	_, err := db.Exec(schema)

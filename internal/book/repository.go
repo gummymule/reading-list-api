@@ -3,6 +3,7 @@ package book
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,10 +20,17 @@ func NewRepository(db *sql.DB) *Repository {
 }
 
 func (r *Repository) insert(b Book) error {
+	addedAt := b.AddedAt.Format(time.RFC3339)
+
+	var finishedAt *string
+	if b.Status == StatusRead {
+		finishedAt = &addedAt
+	}
+
 	_, err := r.db.Exec(
-		`INSERT INTO books (id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		b.ID, b.UserID, b.Title, b.Author, b.Genre, b.CoverURL, b.Status, b.Progress, b.IsFavorite, b.AddedAt.Format(time.RFC3339),
+		`INSERT INTO books (id, user_id, title, author, genre, cover_url, status, progress, is_favorite, added_at, finished_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		b.ID, b.UserID, b.Title, b.Author, b.Genre, b.CoverURL, b.Status, b.Progress, b.IsFavorite, addedAt, finishedAt,
 	)
 	return err
 }
@@ -150,10 +158,17 @@ func (r *Repository) Update(userID, id string, input UpdateBookInput) (Book, err
 		existing.Progress = *input.Progress
 	}
 
+	// Inside SET, status and finished_at still hold the row's old values.
 	_, err = r.db.Exec(
-		`UPDATE books SET title = $1, author = $2, genre = $3, cover_url = $4, status = $5, progress = $6 
-		WHERE id = $7 AND user_id = $8`,
-		existing.Title, existing.Author, existing.Genre, existing.CoverURL, existing.Status, existing.Progress, id, userID,
+		`UPDATE books SET title = $1, author = $2, genre = $3, cover_url = $4, status = $5, progress = $6,
+			finished_at = CASE
+				WHEN $5 <> 'read' THEN NULL
+				WHEN status = 'read' THEN finished_at
+				ELSE $7
+			END
+		WHERE id = $8 AND user_id = $9`,
+		existing.Title, existing.Author, existing.Genre, existing.CoverURL, existing.Status, existing.Progress,
+		time.Now().Format(time.RFC3339), id, userID,
 	)
 	if err != nil {
 		return Book{}, err
@@ -195,8 +210,12 @@ func (r *Repository) Delete(userID, id string) error {
 	return nil
 }
 
-func (r *Repository) CountByStatus(userID string, status ReadingStatus) int {
+// CountFinishedInYear counts the user's read books whose finished_at is in year.
+func (r *Repository) CountFinishedInYear(userID string, year int) int {
 	var count int
-	r.db.QueryRow(`SELECT COUNT(*) FROM books WHERE status = $1 AND user_id = $2`, status, userID).Scan(&count)
+	r.db.QueryRow(
+		`SELECT COUNT(*) FROM books WHERE user_id = $1 AND status = $2 AND LEFT(finished_at, 4) = $3`,
+		userID, StatusRead, fmt.Sprintf("%04d", year),
+	).Scan(&count)
 	return count
 }

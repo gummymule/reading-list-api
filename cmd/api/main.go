@@ -30,9 +30,7 @@ func main() {
 	bookHandler := book.NewHandler(bookRepo)
 
 	goalRepo := goal.NewRepository(db)
-	goalHandler := goal.NewHandler(goalRepo, func(userID string) int {
-		return bookRepo.CountByStatus(userID, book.StatusRead)
-	})
+	goalHandler := goal.NewHandler(goalRepo, bookRepo.CountFinishedInYear)
 
 	mux := http.NewServeMux()
 	userHandler.RegisterRoutes(mux)

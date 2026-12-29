@@ -10,7 +10,7 @@ import (
 	"reading-list-api/internal/response"
 )
 
-type countReadBooksFunc func(userID string) int
+type countReadBooksFunc func(userID string, year int) int
 
 type Handler struct {
 	repo           *Repository
@@ -39,7 +39,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	goal := ReadingGoal{
 		Year:    year,
 		Target:  h.repo.GetTarget(userID, year),
-		Current: h.countReadBooks(userID),
+		Current: h.countReadBooks(userID, year),
 	}
 
 	response.Success(w, http.StatusOK, "Success Get Reading Goal", goal)
@@ -73,7 +73,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	goal := ReadingGoal{
 		Year:    year,
 		Target:  input.Target,
-		Current: h.countReadBooks(userID),
+		Current: h.countReadBooks(userID, year),
 	}
 
 	response.Success(w, http.StatusOK, "Success Updated Reading Goal", goal)

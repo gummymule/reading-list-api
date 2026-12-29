@@ -16,7 +16,7 @@ REST API for [Bookshelf](https://github.com/gummymule/reading-list), a personal 
 - **Every book query is scoped to the user in SQL.** Queries filter by `user_id`, so one user can't read or change another user's books, even with a valid book ID.
 - **Listing books uses the HTTP `QUERY` method.** It is a safe read, like `GET`, but filters go in a JSON body.
 - **Sort options are allow-listed.** User input is never placed directly in `ORDER BY`.
-- **Tables are created at startup** if they don't exist, so a new database needs no manual setup.
+- **Tables are created at startup** if they don't exist, and later column changes are applied then too, so no manual setup is needed.
 
 ## Endpoints
 
@@ -85,6 +85,15 @@ go run ./cmd/api
 
 These commands are for Bash (use Git Bash on Windows). The API runs at `http://localhost:8080`.
 
+### Run the tests
+
+The database tests need PostgreSQL and are skipped if `TEST_DATABASE_URL` is not set. Each test runs in its own temporary schema.
+
+```bash
+export TEST_DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/reading_list_test"
+go test ./...
+```
+
 ### Environment variables
 
 | Name | Required | Description | Default |
@@ -102,7 +111,8 @@ cmd/api/            Entry point, CORS, and wiring
 internal/
 ├── auth/           JWT, password hashing, auth middleware
 ├── book/           Books: handler, model, repository
-├── database/       Connection and table creation
+├── database/       Connection, table creation, and migrations
+│   └── dbtest/     Temporary schemas for database tests
 ├── goal/           Reading goals
 ├── response/       Shared response format
 └── user/           Accounts and login
@@ -111,5 +121,4 @@ internal/
 ## Next steps
 
 - Send password reset codes by email
-- Add automated tests
 - Move search filtering into SQL and add pagination
